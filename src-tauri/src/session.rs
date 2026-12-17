@@ -1,5 +1,48 @@
 use std::{collections::HashMap, fs, io::Write, path::Path, sync::Mutex};
 use tauri::{AppHandle, Manager, State, Webview};
+use aes_gcm::{Aes256Gcm, KeyInit, Nonce, aead::{Aead, OsRng}};
+use argon2::Argon2;
+use rand::RngCore;
+use serde::{Deserialize, Serialize};
+
+const BACKUP_MAGIC: &[u8; 8] = b"FFLYBKP1";
+#[derive(Serialize, Deserialize)]
+struct BackupEnvelope { version: u8, salt: String, nonce: String, ciphertext: String }
+
+fn b64(data: &[u8]) -> String { use base64::Engine; base64::engine::general_purpose::STANDARD.encode(data) }
+fn unb64(data: &str) -> Result<Vec<u8>, String> { use base64::Engine; base64::engine::general_purpose::STANDARD.decode(data).map_err(|_| "Invalid backup encoding".into()) }
+
+#[tauri::command]
+pub async fn export_backup(app: AppHandle, webview: Webview, password: String, path: String) -> Result<(), String> {
+    main_only(&webview)?;
+    if password.len() < 8 { return Err("Use a backup password with at least 8 characters".into()); }
+    let data = read_session(&app.path().app_data_dir().map_err(|e| e.to_string())?.join("tab-session.json"))?;
+    if data.is_null() { return Err("There is no saved session to export".into()); }
+    let mut salt = [0u8; 16]; let mut nonce = [0u8; 12]; OsRng.fill_bytes(&mut salt); OsRng.fill_bytes(&mut nonce);
+    let mut key = [0u8; 32]; Argon2::default().hash_password_into(password.as_bytes(), &salt, &mut key).map_err(|_| "Could not derive backup key".to_string())?;
+    let cipher = Aes256Gcm::new_from_slice(&key).map_err(|_| "Could not initialize encryption".to_string())?;
+    let encrypted = cipher.encrypt(Nonce::from_slice(&nonce), serde_json::to_vec(&data).map_err(|e| e.to_string())?.as_ref()).map_err(|_| "Could not encrypt backup".to_string())?;
+    key.fill(0);
+    let mut bytes = BACKUP_MAGIC.to_vec(); bytes.extend(serde_json::to_vec(&BackupEnvelope { version: 1, salt: b64(&salt), nonce: b64(&nonce), ciphertext: b64(&encrypted) }).map_err(|e| e.to_string())?);
+    fs::write(path, bytes).map_err(|e| format!("Could not write backup: {e}"))
+}
+
+#[tauri::command]
+pub async fn inspect_backup(webview: Webview, path: String, password: String) -> Result<serde_json::Value, String> {
+    main_only(&webview)?;
+    let bytes = fs::read(path).map_err(|e| format!("Could not read backup: {e}"))?;
+    if bytes.len() < 8 || &bytes[..8] != BACKUP_MAGIC { return Err("This is not a supported FireFly backup".into()); }
+    let env: BackupEnvelope = serde_json::from_slice(&bytes[8..]).map_err(|_| "Backup is malformed".to_string())?;
+    if env.version != 1 { return Err("This backup version is not supported".into()); }
+    let salt = unb64(&env.salt)?; let nonce = unb64(&env.nonce)?; let cipherbytes = unb64(&env.ciphertext)?;
+    if salt.len()!=16 || nonce.len()!=12 { return Err("Backup is malformed".into()); }
+    let mut key=[0u8;32]; Argon2::default().hash_password_into(password.as_bytes(), &salt, &mut key).map_err(|_| "Could not derive backup key".to_string())?;
+    let cipher=Aes256Gcm::new_from_slice(&key).map_err(|_| "Could not initialize decryption".to_string())?;
+    let plaintext=cipher.decrypt(Nonce::from_slice(&nonce), cipherbytes.as_ref()).map_err(|_| "Incorrect password or damaged backup".to_string())?; key.fill(0);
+    let session: serde_json::Value=serde_json::from_slice(&plaintext).map_err(|_| "Backup contents are invalid".to_string())?;
+    if !session.get("tabs").and_then(|v|v.as_array()).is_some() || !session.get("version").and_then(|v|v.as_u64()).is_some() { return Err("Backup contents are incompatible".into()); }
+    Ok(session)
+}
 
 #[derive(Default)]
 pub struct SessionStorage(pub Mutex<()>);

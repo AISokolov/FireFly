@@ -20,7 +20,7 @@ const appWindow = getCurrentWindow();
 const REPOSITORY_URL = import.meta.env.VITE_REPOSITORY_URL || null;
 
 function App() {
-  const { session, ready, error, reportError, addTab, editTab, duplicateTab, update, flush } = useTabSession();
+  const { session, ready, error, reportError, addTab, editTab, duplicateTab, update, flush, importSession } = useTabSession();
   const { tabs, layout, activeTabId, recentlyClosed, preferences } = session;
   const [folderId, setFolderId] = useState(null);
   const [customizing, setCustomizing] = useState(false);
@@ -173,7 +173,7 @@ function App() {
           onDelete={(id) => update({ type: "deleteClosed", id })}
           onEmpty={() => { update({ type: "emptyTrash" }); }}
         />
-        <SettingsModal isOpen={modal?.type === "settings"} onClose={() => setModal(null)} repositoryUrl={REPOSITORY_URL} />
+        <SettingsModal isOpen={modal?.type === "settings"} onClose={() => setModal(null)} repositoryUrl={REPOSITORY_URL} onImportSession={importSession} />
       </div>
     </div>
   );

@@ -76,6 +76,14 @@ export default function useTabSession() {
         await storage.save(current.current);
     }, [refreshUrls]);
 
+    const importSession = useCallback(async (next) => {
+        const restored = await invoke("save_tab_session", { session: next });
+        current.current = next;
+        setSession(next);
+        setError("");
+        return restored;
+    }, []);
+
     const addTab = (data, folderId = null) => {
         const url = normalizeUrl(data.url);
         if (!url) return false;
@@ -97,5 +105,5 @@ export default function useTabSession() {
         update({ type: "add", tab: { ...source, id: crypto.randomUUID(), title: `${source.title} copy` }, index, afterId: id });
     };
 
-    return { session, ready, error, reportError, addTab, editTab, duplicateTab, update, flush };
+    return { session, ready, error, reportError, addTab, editTab, duplicateTab, update, flush, importSession };
 }

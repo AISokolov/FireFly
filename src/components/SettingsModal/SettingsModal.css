@@ -4,3 +4,10 @@
 .cache-confirm { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 10px; border-radius: 9px; background: #473b2e; }.cache-confirm span { width: 100%; color: #ffe1b5; }
 .settings-feedback { padding: 8px 10px; border-radius: 8px; background: #252b36; color: #d9edf2 !important; }
 .about-grid { display: grid; grid-template-columns: auto 1fr; gap: 8px 18px; }.about-grid dt { color: #9da7b8; }.about-grid dd { margin: 0; text-align: right; }
+.backup-password { display: grid; gap: 7px; margin: 16px 0 12px; color: #e4e9f1; font-size: .92rem; font-weight: 600; }
+.backup-password input { width: 100%; box-sizing: border-box; min-height: 42px; padding: 10px 12px; border: 1px solid #525d70; border-radius: 9px; outline: none; background: #222833; color: #f5f7fb; font: inherit; font-weight: 400; transition: border-color .15s, box-shadow .15s; }
+.backup-password input::placeholder { color: #8993a3; }
+.backup-password input:focus { border-color: #61a7ba; box-shadow: 0 0 0 3px #3d809233; }
+.backup-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 4px; }
+.backup-actions button { min-height: 39px; }
+.backup-actions button:disabled { opacity: .48; cursor: not-allowed; }

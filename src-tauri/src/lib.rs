@@ -43,6 +43,8 @@ pub fn run() {
             session::load_tab_session,
             session::save_tab_session,
             session::get_tab_urls,
+            session::export_backup,
+            session::inspect_backup,
             native::navigate_tab,
             native::reload_tab,
             native::set_webview_opacity,
